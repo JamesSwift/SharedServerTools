@@ -240,22 +240,6 @@ echo "Setting up nginx:"
 chmod 770 -R /var/www
 chown -R root.www-data /var/www
 
-#Generate new dhparam
-if [ -f "/etc/ssl/certs/dhparam.pem" ]
-then
-	echo "It seems you already have a dhparam.pem file (which strengthens SSL security)."
-	read -p "Would you like to generate a new one anyway (warning: it will take a long time!)? [y/N]" -n 1 -r
-	echo
-	if [[ $REPLY =~ ^[Yy]$ ]]
-		then
-		openssl dhparam -out /etc/ssl/certs/dhparam.pem 4096
-	fi
-else
-	#File not found, generate a new one
-	echo "You need to generate a strong DHE parameter to secure SSL requests. This will take quite a while."
-	openssl dhparam -out /etc/ssl/certs/dhparam.pem 4096
-fi
-
 apply_template /etc/nginx/snippets/ssl-params.conf ssl-params.conf
 apply_template /etc/nginx/nginx.conf nginx.conf
 apply_template /etc/logrotate.d/sharedservertools-sites logrotate-sites
@@ -307,7 +291,7 @@ then
 	sed -i 's/#__COMMENT_LINE__/#__COMMENT__&/g' "${SST_NGINX_AVAILABLE}/default"
 	service nginx reload || sst_die "nginx reload failed before certbot."
 	echo
-	certbot certonly --agree-tos --webroot --webroot-path /var/www/html -d "${HOSTNAME_FULL}" \
+	certbot certonly --agree-tos --key-type ecdsa --webroot --webroot-path /var/www/html -d "${HOSTNAME_FULL}" \
 		|| sst_die "certbot failed for ${HOSTNAME_FULL}."
 	echo
 	echo "Installing certificate:"

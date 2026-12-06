@@ -140,10 +140,10 @@ else
 	read -p "Do you want to obtain an ssl certificate for www.${domain} as well as ${domain}? [Y/n]" -n 1 -r
 	echo
 	if [[ $REPLY =~ ^[Nn]$ ]]; then
-		certbot certonly --webroot --webroot-path "${DOC_ROOT}" -d "${domain}" || sst_die "certbot failed for ${domain}."
+		certbot certonly --key-type ecdsa --webroot --webroot-path "${DOC_ROOT}" -d "${domain}" || sst_die "certbot failed for ${domain}."
 	else
 		echo "Acquiring cert for www subdomain."
-		certbot certonly --webroot --webroot-path "${DOC_ROOT}" -d "${domain}" -d "www.${domain}" || sst_die "certbot failed for ${domain}."
+		certbot certonly --key-type ecdsa --webroot --webroot-path "${DOC_ROOT}" -d "${domain}" -d "www.${domain}" || sst_die "certbot failed for ${domain}."
 	fi
 
 	echo "Installing certificate:"

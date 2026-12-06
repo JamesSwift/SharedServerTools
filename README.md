@@ -5,8 +5,8 @@ These scripts perform common setup steps, including:
 - setting up hostname and ip addresses
 - installing fail2ban to monitor and block attacks, including per-site nginx logs
 - running each website as a specified system user
-- acquiring and installing SSL certificates for each domain
-- hardening SSL parameters
+- acquiring and installing ECDSA SSL certificates for each domain
+- using modern OS/OpenSSL TLS defaults (including hybrid post-quantum X25519MLKEM768) with forward-secret AEAD TLS 1.2 ciphers
 - creating dkim key pairs to authenticate emails sent from the server
 - allow easily adding email aliases
 - setting up dovecot to serve imap & pop3 for local email accounts
@@ -38,6 +38,10 @@ the latest git master it will likely result in problems when you try to modify e
 setups. Sorry.
 
 This version targets ubuntu 26.04. Re-run initial-setup.sh, add-website.sh, and setup-mail.sh to apply the current templates; they overwrite those config files.
+
+To modernise TLS settings in place on an existing Ubuntu 26.04 server without overwriting local customisations (such as `client_max_body_size`, `X-Frame-Options`, or fail2ban `ignoreip`), run:
+
+    sudo ./SharedServerTools/tools/modernize-tls.sh
 
 
 # Email Addresses

@@ -5,6 +5,10 @@
 MAIN_TLS_ENABLE = yes
 MAIN_TLS_CERTIFICATE = /etc/letsencrypt/live/__HOSTNAME_FULL__/fullchain.pem
 MAIN_TLS_PRIVATEKEY = /etc/letsencrypt/live/__HOSTNAME_FULL__/privkey.pem
+# Leave tls_require_ciphers unset so Exim uses the OS GnuTLS defaults
+# (/etc/gnutls/config disables TLS 1.0/1.1) and automatically inherits future
+# GnuTLS updates (Ubuntu 26.04's libgnutls30t64 3.8.12 does not yet expose
+# GROUP-X25519-MLKEM768; hardcoding it would fail GnuTLS priority parsing).
 
 MAIN_LOCAL_DOMAINS = @:localhost:dsearch;/etc/exim4/virtual
 

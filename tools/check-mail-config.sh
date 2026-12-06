@@ -511,6 +511,112 @@ else
 	fail=1
 fi
 
+echo
+echo "== templates: modern TLS / OpenSSL PQC defaults =="
+ssl_params="$ROOT/config-templates/ssl-params.conf"
+nginx_conf="$ROOT/config-templates/nginx.conf"
+if grep -qE '^[[:space:]]*ssl_ecdh_curve[[:space:]]+' "$ssl_params" \
+	|| grep -qE '^[[:space:]]*ssl_dhparam[[:space:]]+' "$ssl_params" \
+	|| grep -qE '^[[:space:]]*ssl_prefer_server_ciphers[[:space:]]+' "$ssl_params" \
+	|| grep -qE '^[[:space:]]*resolver[[:space:]]+8\.8\.8\.8' "$ssl_params"; then
+	echo "FAIL: ssl-params.conf must not hardcode ssl_ecdh_curve, ssl_dhparam, ssl_prefer_server_ciphers, or Google DNS resolver"
+	fail=1
+elif grep -q 'ECDHE-ECDSA-AES128-GCM-SHA256' "$ssl_params" \
+	&& grep -q 'ssl_session_cache shared:SSL:10m;' "$ssl_params" \
+	&& grep -q 'ssl_session_tickets off;' "$ssl_params" \
+	&& grep -q 'acme-challenge' "$ssl_params"; then
+	echo "OK   ssl-params.conf delegates curves to OpenSSL and keeps ECDHE AEAD TLS 1.2 ciphers"
+else
+	echo "FAIL: ssl-params.conf missing modern ECDHE AEAD ssl_ciphers or session/acme directives"
+	fail=1
+fi
+
+if grep -qE '^[[:space:]]*ssl_prefer_server_ciphers[[:space:]]+off;' "$nginx_conf" \
+	&& grep -qE '^[[:space:]]*ssl_protocols[[:space:]]+TLSv1\.2[[:space:]]+TLSv1\.3;' "$nginx_conf"; then
+	echo "OK   nginx.conf sets TLSv1.2/TLSv1.3 and ssl_prefer_server_ciphers off"
+else
+	echo "FAIL: nginx.conf must set ssl_protocols TLSv1.2 TLSv1.3 and ssl_prefer_server_ciphers off"
+	fail=1
+fi
+
+if grep -q 'dhparam' "$ROOT/initial-setup.sh"; then
+	echo "FAIL: initial-setup.sh should no longer generate dhparam.pem"
+	fail=1
+elif grep -q -- '--key-type ecdsa' "$ROOT/initial-setup.sh" \
+	&& [[ "$(grep -c -- '--key-type ecdsa' "$ROOT/add-website.sh")" -ge 2 ]]; then
+	echo "OK   initial-setup.sh drops dhparam and certbot calls pass --key-type ecdsa"
+else
+	echo "FAIL: certbot invocations in initial-setup.sh and add-website.sh must pass --key-type ecdsa"
+	fail=1
+fi
+
+if grep -qE '^[[:space:]]*tls_require_ciphers[[:space:]]*=' "$ROOT/config-templates/00_local_macros"; then
+	echo "FAIL: 00_local_macros should leave tls_require_ciphers unset for OS GnuTLS defaults"
+	fail=1
+else
+	echo "OK   00_local_macros leaves Exim tls_require_ciphers to OS GnuTLS defaults"
+fi
+
+# Functional & idempotency check of tools/modernize-tls.sh against a vps1-like fixture.
+tls_tmp=$(mktemp -d)
+mkdir -p "$tls_tmp/sites-available" "$tls_tmp/backups"
+cat > "$tls_tmp/nginx.conf" <<'EOF'
+http {
+	client_max_body_size 50m;
+	ssl_protocols TLSv1.2 TLSv1.3;
+	ssl_prefer_server_ciphers on;
+}
+EOF
+cat > "$tls_tmp/ssl-params.conf" <<'EOF'
+# from https://cipherli.st/ and
+# https://raymii.org/s/tutorials/Strong_SSL_Security_On_nginx.html
+
+ssl_protocols TLSv1.2 TLSv1.3;
+ssl_prefer_server_ciphers on;
+ssl_ciphers "EECDH+AESGCM:EDH+AESGCM:AES256+EECDH:AES256+EDH";
+ssl_ecdh_curve secp384r1;
+ssl_session_cache shared:SSL:10m;
+ssl_session_tickets off;
+resolver 8.8.8.8 8.8.4.4 valid=300s;
+resolver_timeout 5s;
+
+add_header X-Frame-Options SAMEORIGIN;
+add_header X-Content-Type-Options nosniff;
+ssl_dhparam /etc/ssl/certs/dhparam.pem;
+
+location ~ /.well-known/acme-challenge/ {
+    allow all;
+}
+EOF
+if SST_ALLOW_NONROOT=1 SST_SKIP_VALIDATE=1 \
+	SST_NGINX_CONF="$tls_tmp/nginx.conf" \
+	SST_NGINX_SSL_PARAMS="$tls_tmp/ssl-params.conf" \
+	SST_NGINX_AVAILABLE="$tls_tmp/sites-available" \
+	SST_BACKUP_ROOT="$tls_tmp/backups" \
+	bash "$ROOT/tools/modernize-tls.sh" >/dev/null \
+	&& grep -q 'client_max_body_size 50m;' "$tls_tmp/nginx.conf" \
+	&& grep -q 'ssl_prefer_server_ciphers off;' "$tls_tmp/nginx.conf" \
+	&& grep -q 'add_header X-Frame-Options SAMEORIGIN;' "$tls_tmp/ssl-params.conf" \
+	&& grep -q 'ECDHE-ECDSA-AES128-GCM-SHA256' "$tls_tmp/ssl-params.conf" \
+	&& ! grep -qE '^[[:space:]]*(ssl_ecdh_curve|ssl_dhparam|ssl_prefer_server_ciphers|ssl_protocols|resolver)' "$tls_tmp/ssl-params.conf"; then
+	out2=$(SST_ALLOW_NONROOT=1 SST_SKIP_VALIDATE=1 \
+		SST_NGINX_CONF="$tls_tmp/nginx.conf" \
+		SST_NGINX_SSL_PARAMS="$tls_tmp/ssl-params.conf" \
+		SST_NGINX_AVAILABLE="$tls_tmp/sites-available" \
+		SST_BACKUP_ROOT="$tls_tmp/backups" \
+		bash "$ROOT/tools/modernize-tls.sh")
+	if echo "$out2" | grep -q 'Nothing to change'; then
+		echo "OK   tools/modernize-tls.sh preserves customisations and is idempotent"
+	else
+		echo "FAIL: tools/modernize-tls.sh second run was not a no-op"
+		fail=1
+	fi
+else
+	echo "FAIL: tools/modernize-tls.sh did not modernise fixture cleanly"
+	fail=1
+fi
+rm -rf "$tls_tmp"
+
 if [[ $EUID -eq 0 ]] && getent passwd www-data >/dev/null && command -v userdel >/dev/null; then
 	live_u=ssttmpusr
 	userdel -r "$live_u" >/dev/null 2>&1 || true
