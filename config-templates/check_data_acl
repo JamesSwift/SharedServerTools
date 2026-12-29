@@ -16,7 +16,7 @@ deny
 # Skip huge messages (spamd can time out). Scan once; $spam_score_int is
 # in tenths (30 == 3.0, 70 == 7.0).
 accept  condition = ${if >={$message_size}{500k}{yes}{no}}
-warn    spam = nobody:true
+warn    spam = debian-spamd:true
         add_header = X-SA-Score: $spam_score
 warn    condition = ${if >{$spam_score_int}{0}{true}{false}}
         add_header = X-SA-Report: $spam_report

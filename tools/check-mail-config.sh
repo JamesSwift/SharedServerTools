@@ -52,7 +52,8 @@ echo "== bash syntax =="
 for f in "$ROOT"/initial-setup.sh "$ROOT"/setup-mail.sh "$ROOT"/add-email-domain.sh \
 	"$ROOT"/add-website.sh "$ROOT"/remove-website.sh "$ROOT"/tools/*.sh \
 	"$ROOT"/config-templates/sa-learn-spam.sh "$ROOT"/config-templates/sa-learn-ham.sh \
-	"$ROOT"/config-templates/sst-sa-learn-junk "$ROOT"/config-templates/sst-expire-junk; do
+	"$ROOT"/config-templates/sst-sa-learn-junk "$ROOT"/config-templates/sst-expire-junk \
+	"$ROOT"/config-templates/sst-sa-bayes-perms; do
 	if ! bash -n "$f"; then
 		echo "FAIL: bash -n $f"
 		fail=1
@@ -225,7 +226,8 @@ fi
 if grep -q 'spam_score_int}{30}' "$ROOT"/config-templates/check_data_acl \
 	&& grep -q 'X-SA-Status: Yes' "$ROOT"/config-templates/check_data_acl \
 	&& grep -q 'spam_score_int}{70}' "$ROOT"/config-templates/check_data_acl \
-	&& ! grep -q 'spam_score_int}{50}' "$ROOT"/config-templates/check_data_acl; then
+	&& ! grep -q 'spam_score_int}{50}' "$ROOT"/config-templates/check_data_acl \
+	&& grep -q 'spam = debian-spamd:true' "$ROOT"/config-templates/check_data_acl; then
 	echo "OK   check_data_acl tags at 3.0 and rejects at 7.0"
 else
 	echo "FAIL: X-SA-Status Yes at 30 (3.0); reject still at 70 (7.0)"
@@ -289,10 +291,39 @@ if [[ -f "$sst_cf" ]] \
 	&& grep -q 'score RCVD_IN_VALIDITY_CERTIFIED_BLOCKED 0' "$sst_cf" \
 	&& grep -q 'score RCVD_IN_VALIDITY_SAFE_BLOCKED 0' "$sst_cf" \
 	&& grep -q 'bayes_path /var/lib/spamassassin/.spamassassin/bayes' "$sst_cf" \
-	&& grep -q 'bayes_file_mode 0660' "$sst_cf"; then
+	&& grep -q 'bayes_file_mode 0660' "$sst_cf" \
+	&& ! grep -q 'bayes_auto_learn' "$sst_cf" \
+	&& ! grep -q 'required_score' "$sst_cf"; then
 	echo "OK   99_sst.cf zeros VALIDITY_*_BLOCKED and sets bayes_path"
 else
 	echo "FAIL: 99_sst.cf must zero VALIDITY_*_BLOCKED and set bayes_path"
+	fail=1
+fi
+if grep -q 'spam = debian-spamd:true' "$ROOT"/config-templates/check_data_acl \
+	&& ! grep -q 'spam = nobody' "$ROOT"/config-templates/check_data_acl \
+	&& grep -q -- '--username debian-spamd' "$ROOT"/config-templates/spamd \
+	&& grep -q -- '--helper-home-dir' "$ROOT"/config-templates/spamd; then
+	echo "OK   spamd and Exim scan as debian-spamd (shared Bayes DB owner)"
+else
+	echo "FAIL: spamd OPTIONS and Exim spam= must use debian-spamd, not nobody"
+	fail=1
+fi
+perms_helper="$ROOT/config-templates/sst-sa-bayes-perms"
+if [[ -f "$perms_helper" ]] \
+	&& grep -q 'chown debian-spamd:debian-spamd' "$perms_helper" \
+	&& grep -q 'chmod 0660' "$perms_helper" \
+	&& grep -q 'chmod 750' "$perms_helper" \
+	&& grep -q 'bayes\*' "$perms_helper" \
+	&& ! grep -qE 'rm .*bayes' "$perms_helper" \
+	&& grep -q 'apply_template /usr/local/sbin/sst-sa-bayes-perms' "$ROOT"/setup-mail.sh \
+	&& grep -q '/usr/local/sbin/sst-sa-bayes-perms' "$ROOT"/setup-mail.sh \
+	&& grep -q 'sst-sa-bayes-perms' "$ROOT"/config-templates/sa-learn-spam.sh \
+	&& grep -q 'sst-sa-bayes-perms' "$ROOT"/config-templates/sa-learn-ham.sh \
+	&& grep -q 'sst-sa-bayes-perms' "$ROOT"/config-templates/sst-sa-learn-junk \
+	&& grep -q '/usr/local/sbin/sst-sa-bayes-perms' "$ROOT"/config-templates/sst-sa-learn-sudoers; then
+	echo "OK   Bayes perms helper restores debian-spamd ownership after sa-learn"
+else
+	echo "FAIL: setup, learn scripts, cron, and sudoers must restore Bayes DB ownership"
 	fail=1
 fi
 if [[ -f "$ROOT/config-templates/report-spam.sieve" ]] \
@@ -334,6 +365,7 @@ if [[ -f "$learn_job" ]] \
 	&& grep -q 'apply_template /etc/sudoers.d/sst-sa-learn' "$ROOT"/setup-mail.sh \
 	&& [[ -f "$ROOT/config-templates/sst-sa-learn-sudoers" ]] \
 	&& grep -q 'sudo -n' "$ROOT"/config-templates/sa-learn-spam.sh \
+	&& grep -q 'sudo -n' "$ROOT"/config-templates/sa-learn-ham.sh \
 	&& ! grep -qE 'apply_template .*/local\.cf' "$ROOT"/setup-mail.sh; then
 	echo "OK   setup-mail.sh installs sst-sa-learn-junk and 99_sst.cf (not local.cf)"
 else
@@ -341,7 +373,9 @@ else
 	fail=1
 fi
 if grep -q 'trains Bayes' "$ROOT"/README.md \
-	&& grep -q '200 spam' "$ROOT"/README.md; then
+	&& grep -q '200 spam' "$ROOT"/README.md \
+	&& grep -q 'debian-spamd' "$ROOT"/README.md \
+	&& grep -q 'sst-sa-bayes-perms' "$ROOT"/README.md; then
 	echo "OK   README documents IMAP Bayes training"
 else
 	echo "FAIL: README Spam Filtering should mention IMAP Bayes training"

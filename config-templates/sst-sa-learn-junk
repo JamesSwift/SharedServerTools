@@ -2,6 +2,8 @@
 # Train Bayes as spam from existing Junk/Spam/my spam/my junk.
 # Only unix users with /home/*/Maildir (not doveadm -A / system accounts).
 # Do not learn INBOX as ham. Installed as /etc/cron.daily/sst-sa-learn-junk.
+# sa-learn runs as root and may recreate bayes_* as root:root; restore
+# debian-spamd ownership afterwards so spamd can keep reading the DB.
 
 [ -x /usr/bin/sa-learn ] || exit 0
 [ -x /usr/bin/doveadm ] || exit 0
@@ -30,3 +32,7 @@ for maildir in /home/*/Maildir; do
 done
 
 /usr/bin/sa-learn --dbpath "$DBPATH" --sync || true
+
+if [ -x /usr/local/sbin/sst-sa-bayes-perms ]; then
+	/usr/local/sbin/sst-sa-bayes-perms || true
+fi

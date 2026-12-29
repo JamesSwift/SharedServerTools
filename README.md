@@ -75,6 +75,11 @@ X-SA-Status: Yes into the user's existing Junk/Spam folder (Junk is created
 if none). Tag at 3.0; reject at 7.0.
 IMAP mark-as-spam (move to Junk/Spam) trains Bayes; move back to inbox
 trains ham. Bayes starts scoring after ~200 spam and ~200 ham.
+spamd scans as debian-spamd against the shared Bayes DB in
+`/var/lib/spamassassin/.spamassassin` (mode 0660). After IMAP or cron
+`sa-learn` (run as root), `sst-sa-bayes-perms` restores that ownership so
+scans keep working if the DB files are recreated. Re-run `setup-mail.sh`
+to install this on an existing server.
 Junk/Spam and Trash/Bin older than 30 days are deleted.
 
 

@@ -1,4 +1,5 @@
 # SharedServerTools: IMAP vnd.dovecot.pipe runs as the mailbox owner.
 # sa-learn must run as root to write the shared Bayes DB.
-Cmnd_Alias SST_SA_LEARN = /usr/bin/sa-learn --dbpath /var/lib/spamassassin/.spamassassin --spam, /usr/bin/sa-learn --dbpath /var/lib/spamassassin/.spamassassin --ham
+# sst-sa-bayes-perms restores debian-spamd ownership after root recreates files.
+Cmnd_Alias SST_SA_LEARN = /usr/bin/sa-learn --dbpath /var/lib/spamassassin/.spamassassin --spam, /usr/bin/sa-learn --dbpath /var/lib/spamassassin/.spamassassin --ham, /usr/local/sbin/sst-sa-bayes-perms
 ALL ALL=(root) NOPASSWD: SST_SA_LEARN

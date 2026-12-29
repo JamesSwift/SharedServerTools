@@ -1,0 +1,35 @@
+#!/bin/sh
+# Restore shared Bayes DB ownership so spamd (debian-spamd) can read it.
+# Safe to re-run. Does not delete learned tokens. Installed as
+# /usr/local/sbin/sst-sa-bayes-perms.
+
+PARENT=/var/lib/spamassassin
+DBDIR=/var/lib/spamassassin/.spamassassin
+
+getent passwd debian-spamd >/dev/null 2>&1 || exit 0
+
+mkdir -p "$DBDIR"
+
+# Drop leftover stopgap POSIX ACLs (read grants for mail users / nobody).
+if command -v setfacl >/dev/null 2>&1; then
+	setfacl -b -k "$DBDIR" 2>/dev/null || true
+	for f in "$DBDIR"/bayes*; do
+		[ -e "$f" ] || continue
+		setfacl -b "$f" 2>/dev/null || true
+	done
+fi
+
+if [ -d "$PARENT" ]; then
+	chown debian-spamd:debian-spamd "$PARENT" || true
+	chmod 755 "$PARENT" || true
+fi
+chown debian-spamd:debian-spamd "$DBDIR"
+chmod 750 "$DBDIR"
+
+# sa-learn as root recreates bayes_* as root:root 0660; debian-spamd
+# cannot read those files. Keep write access on the owner/group only.
+for f in "$DBDIR"/bayes*; do
+	[ -f "$f" ] || continue
+	chown debian-spamd:debian-spamd "$f"
+	chmod 0660 "$f"
+done

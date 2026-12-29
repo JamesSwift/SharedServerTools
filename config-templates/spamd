@@ -1,6 +1,9 @@
 # /etc/default/spamd  (Ubuntu 24.04+ / 26.04; package "spamd")
 # See man spamd for possible options. The -d option is automatically added.
+# --username debian-spamd: stay on the shared Bayes DB owner for every scan.
+# Without it, spamd setuids to the Exim/spamc user (nobody or the recipient)
+# and cannot open bayes_toks (debian-spamd:debian-spamd 0660).
 
-OPTIONS="--create-prefs --max-children 5 --helper-home-dir"
+OPTIONS="--create-prefs --max-children 5 --helper-home-dir --username debian-spamd"
 
 PIDFILE="/run/spamd.pid"

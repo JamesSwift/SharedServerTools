@@ -125,8 +125,11 @@ for f in \
 	/etc/exim4/conf.d/transport/30_exim4-config_remote_smtp_smarthost \
 	/etc/exim4/update-exim4.conf.conf \
 	/etc/cron.daily/sst-expire-junk \
+	/etc/cron.daily/sst-sa-learn-junk \
 	/etc/default/spamassassin \
 	/etc/default/spamd \
+	/etc/spamassassin/99_sst.cf \
+	/usr/local/sbin/sst-sa-bayes-perms \
 	/etc/email-addresses
 do
 	if [[ -e "$f" ]]; then

@@ -87,11 +87,11 @@ fi
 apply_template /etc/dovecot/conf.d/99-sharedservertools.conf 99-sharedservertools-dovecot.conf
 chmod 644 /var/www 2>/dev/null || true
 
-mkdir -p /etc/dovecot/sieve /usr/lib/dovecot/sieve /var/lib/spamassassin/.spamassassin /etc/sudoers.d
-if getent passwd debian-spamd >/dev/null 2>&1; then
-	chown debian-spamd:debian-spamd /var/lib/spamassassin/.spamassassin
-fi
-chmod 750 /var/lib/spamassassin/.spamassassin
+mkdir -p /etc/dovecot/sieve /usr/lib/dovecot/sieve /var/lib/spamassassin/.spamassassin /etc/sudoers.d /usr/local/sbin
+apply_template /usr/local/sbin/sst-sa-bayes-perms sst-sa-bayes-perms
+chmod 755 /usr/local/sbin/sst-sa-bayes-perms
+# Shared DB stays debian-spamd 0660; helper also repairs files after root sa-learn.
+/usr/local/sbin/sst-sa-bayes-perms
 apply_template /etc/dovecot/sieve/report-spam.sieve report-spam.sieve
 apply_template /etc/dovecot/sieve/report-ham.sieve report-ham.sieve
 apply_template /usr/lib/dovecot/sieve/sa-learn-spam.sh sa-learn-spam.sh

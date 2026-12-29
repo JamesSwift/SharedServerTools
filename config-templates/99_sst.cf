@@ -5,6 +5,8 @@ score RCVD_IN_VALIDITY_RPBL_BLOCKED 0
 score RCVD_IN_VALIDITY_CERTIFIED_BLOCKED 0
 score RCVD_IN_VALIDITY_SAFE_BLOCKED 0
 
-# Same Bayes DB that Debian spamd reads (--helper-home-dir → /var/lib/spamassassin).
+# Shared Bayes DB. spamd runs as debian-spamd (--username / Exim spam=)
+# so every scan can read these files. Training (sa-learn as root) must
+# restore that ownership afterwards; see sst-sa-bayes-perms.
 bayes_path /var/lib/spamassassin/.spamassassin/bayes
 bayes_file_mode 0660
