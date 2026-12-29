@@ -241,6 +241,13 @@ else
 	echo "FAIL: setup-mail.sh must apply_template the junk router and transport"
 	fail=1
 fi
+if grep -q 'chmod 644 /etc/exim4/check_data_acl' "$ROOT"/setup-mail.sh \
+	&& grep -q '/etc/exim4/conf.d/main/00_local_macros' "$ROOT"/setup-mail.sh; then
+	echo "OK   setup-mail.sh chmods Exim templates 644 so includes stay readable"
+else
+	echo "FAIL: setup-mail.sh must chmod 644 check_data_acl after apply_template"
+	fail=1
+fi
 if grep -q '[.]forward' "$ROOT"/README.md; then
 	echo "FAIL: README must not require ~/.forward"
 	fail=1

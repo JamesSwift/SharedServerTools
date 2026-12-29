@@ -85,6 +85,8 @@ if [[ "$OS_ID" == "26.04" || "$DOVECOT_VER" == 2.4* ]]; then
 	sst_quarantine_dovecot_23_files
 fi
 apply_template /etc/dovecot/conf.d/99-sharedservertools.conf 99-sharedservertools-dovecot.conf
+# apply_template copies with the caller's umask; SST hosts use 027 (files 640).
+chmod 644 /etc/dovecot/conf.d/99-sharedservertools.conf
 chmod 644 /var/www 2>/dev/null || true
 
 mkdir -p /etc/dovecot/sieve /usr/lib/dovecot/sieve /var/lib/spamassassin/.spamassassin /etc/sudoers.d /usr/local/sbin
@@ -94,6 +96,7 @@ chmod 755 /usr/local/sbin/sst-sa-bayes-perms
 /usr/local/sbin/sst-sa-bayes-perms
 apply_template /etc/dovecot/sieve/report-spam.sieve report-spam.sieve
 apply_template /etc/dovecot/sieve/report-ham.sieve report-ham.sieve
+chmod 644 /etc/dovecot/sieve/report-spam.sieve /etc/dovecot/sieve/report-ham.sieve
 apply_template /usr/lib/dovecot/sieve/sa-learn-spam.sh sa-learn-spam.sh
 apply_template /usr/lib/dovecot/sieve/sa-learn-ham.sh sa-learn-ham.sh
 chmod 755 /usr/lib/dovecot/sieve/sa-learn-spam.sh /usr/lib/dovecot/sieve/sa-learn-ham.sh
@@ -110,6 +113,7 @@ echo
 echo "Setting up SpamAssassin (spamd):"
 if [[ -f /etc/default/spamd ]]; then
 	apply_template /etc/default/spamd spamd
+	chmod 644 /etc/default/spamd
 fi
 apply_template /etc/spamassassin/99_sst.cf 99_sst.cf
 chmod 644 /etc/spamassassin/99_sst.cf
@@ -141,6 +145,17 @@ apply_template /etc/exim4/conf.d/transport/30_exim4-config_maildir_junk 30_exim4
 apply_template /etc/exim4/conf.d/auth/40_dovecot 40_dovecot
 apply_template /etc/exim4/update-exim4.conf.conf update-exim4.conf.conf
 apply_template /etc/exim4/conf.d/main/00_local_macros 00_local_macros
+# Exim opens CHECK_DATA_LOCAL_ACL_FILE after dropping privileges; 640 from
+# umask 027 makes update-exim4.conf fail with "failed to open included
+# configuration file /etc/exim4/check_data_acl".
+chmod 644 /etc/exim4/check_data_acl \
+	/etc/exim4/conf.d/acl/01_acl_check_sender \
+	/etc/exim4/conf.d/router/350_exim4-config_vdom_aliases \
+	/etc/exim4/conf.d/router/550_exim4-config_sa_junk \
+	/etc/exim4/conf.d/transport/30_exim4-config_maildir_junk \
+	/etc/exim4/conf.d/auth/40_dovecot \
+	/etc/exim4/update-exim4.conf.conf \
+	/etc/exim4/conf.d/main/00_local_macros
 
 update-exim4.conf
 echo "Done"
